@@ -69,6 +69,8 @@ export class Background {
   private style: BackgroundStyle = "dynamic";
   private cover: string | undefined;
   private averageColor: string | undefined;
+  private video: string | undefined;
+  private videoEl: HTMLVideoElement | null = null;
   private kawarp: Kawarp | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private kawarpFailed = false;
@@ -113,6 +115,11 @@ export class Background {
           }, LAYER_SETTLE_MS);
         }
       }
+      const video = layer instanceof HTMLVideoElement ? layer : layer.querySelector("video");
+      if (video) {
+        video.pause();
+        if (video === this.videoEl) this.videoEl = null;
+      }
       this.later(() => layer.remove(), LAYER_SETTLE_MS);
     }
   }
@@ -131,9 +138,10 @@ export class Background {
     void this.apply();
   }
 
-  async setCover(url: string | undefined, averageColor?: string): Promise<void> {
+  async setCover(url: string | undefined, averageColor?: string, video?: string): Promise<void> {
     this.cover = url;
     this.averageColor = averageColor;
+    this.video = video;
     await this.apply();
   }
 
@@ -142,6 +150,10 @@ export class Background {
     if (speed === this.speed) return;
     this.speed = speed;
     this.kawarp?.setOptions({ animationSpeed: speed });
+    if (this.videoEl) {
+      if (playing) void this.videoEl.play().catch(() => undefined);
+      else this.videoEl.pause();
+    }
   }
 
   render(): void {
@@ -158,17 +170,25 @@ export class Background {
     this.loadedCover = null;
     this.kawarp = null;
     this.canvas = null;
+    this.videoEl?.pause();
+    this.videoEl = null;
     for (const layer of this.hostEl.querySelectorAll(":scope > .spicy-dynamic-bg")) layer.remove();
   }
 
   private async apply(): Promise<void> {
     if (this.destroyed) return;
     const style = this.style === "dynamic" && this.kawarpFailed ? "cover" : this.style;
-    const key = `${style}|${this.cover ?? ""}|${this.averageColor ?? ""}`;
+    const key = `${style}|${this.cover ?? ""}|${this.averageColor ?? ""}|${this.video ?? ""}`;
     if (key === this.applied) return;
     this.applied = key;
 
-    if (style === "none" || !this.cover) {
+    if (style === "none") {
+      this.retire(null);
+      return;
+    }
+    // ReachVideoCover's clip takes over the background wherever it is available.
+    if (this.video) return this.applyVideo(this.video, key);
+    if (!this.cover) {
       this.retire(null);
       return;
     }
@@ -220,6 +240,51 @@ export class Background {
     };
     this.loadChain = run();
     return this.loadChain;
+  }
+
+  // A fresh layer per clip, crossfaded like the cover layers; muted and looping like ReachVideoCover's.
+  // The clip sits inside an overflow-hidden layer so a blur can overscan without bare edges.
+  private async applyVideo(url: string, key: string): Promise<void> {
+    const current = this.liveLayers().find((layer) => layer.classList.contains("VideoBackground"));
+    const currentVideo = current?.querySelector("video") ?? null;
+    if (current && currentVideo && current.dataset.videoId === url) {
+      this.videoEl = currentVideo;
+      this.retire(current);
+      if (this.speed === 1 && currentVideo.paused) void currentVideo.play().catch(() => undefined);
+      return;
+    }
+    const layer = document.createElement("div");
+    layer.classList.add("spicy-dynamic-bg", "VideoBackground", "is-pending");
+    layer.dataset.videoId = url;
+    const video = document.createElement("video");
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = url;
+    layer.appendChild(video);
+    this.videoEl = video;
+    this.hostEl.prepend(layer);
+    const settle = () => {
+      if (this.destroyed || this.applied !== key || this.videoEl !== video) return;
+      this.reveal(layer);
+      if (this.speed === 1) void video.play().catch(() => undefined);
+    };
+    video.addEventListener("canplay", settle, { once: true });
+    video.addEventListener(
+      "error",
+      () => {
+        if (this.destroyed || this.videoEl !== video) return;
+        // Unplayable clip: fall back to the cover/dynamic background.
+        this.videoEl = null;
+        this.video = undefined;
+        this.applied = "";
+        layer.remove();
+        void this.apply();
+      },
+      { once: true },
+    );
+    video.load();
   }
 
   private async applyImage(cover: string): Promise<void> {

@@ -21,4 +21,12 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings({ timingOffsetMs: "-150" }).timingOffsetMs).toBe(-150);
     expect(normalizeSettings({ useSpicy: "false" }).useSpicy).toBe(false);
   });
+
+  it("clamps the video blur and coerces its toggle", () => {
+    expect(normalizeSettings({ reachVideoBlur: 500 }).reachVideoBlur).toBe(100);
+    expect(normalizeSettings({ reachVideoBlur: -5 }).reachVideoBlur).toBe(0);
+    expect(normalizeSettings({ useReachVideoCover: "false" }).useReachVideoCover).toBe(false);
+    expect(DEFAULT_SETTINGS.useReachVideoCover).toBe(true);
+    expect(DEFAULT_SETTINGS.reachVideoBlur).toBe(0);
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverUrl, toTrackInfo } from "../src/core/track";
+import { coverUrl, toTrackInfo, videoUrl } from "../src/core/track";
 
 describe("track", () => {
   it("maps YM meta", () => {
@@ -49,6 +49,17 @@ describe("track", () => {
   it("keeps blob: and data: covers supplied by other add-ons", () => {
     expect(coverUrl("blob:http://127.0.0.1/uuid")).toBe("blob:http://127.0.0.1/uuid");
     expect(coverUrl("data:image/png;base64,abc")).toBe("data:image/png;base64,abc");
+  });
+
+  // ReachVideoCover plays track.backgroundVideoUri; SP Lyrics reads the same field for its background.
+  it("maps the video cover ReachVideoCover uses", () => {
+    const uri = "https://video.yandex.net/get-music-content/clip.mp4";
+    expect(toTrackInfo({ id: "1", title: "x", backgroundVideoUri: uri })!.videoUrl).toBe(uri);
+    expect(toTrackInfo({ id: "1", title: "x" })!.videoUrl).toBeUndefined();
+    expect(toTrackInfo({ id: "1", title: "x", backgroundVideoUri: "  " })!.videoUrl).toBeUndefined();
+    expect(videoUrl(uri)).toBe(uri);
+    expect(videoUrl("blob:http://127.0.0.1/clip")).toBe("blob:http://127.0.0.1/clip");
+    expect(videoUrl(undefined)).toBeUndefined();
   });
 
   // ListenBrainz matches by name only, so a podcast episode must never reach Spicy or Spotify.

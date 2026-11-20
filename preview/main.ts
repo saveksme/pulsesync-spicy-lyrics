@@ -5,10 +5,12 @@ import type { BackgroundStyle } from "../src/core/types";
 import type { Lyrics } from "../src/sources/types";
 import { LyricsPage } from "../src/ui/Page";
 import { DEMO_DURATION_MS, lineDemo, staticDemo, syllableDemo } from "./fixtures";
-import { MockPlayer, createMockHost, makeCover } from "./mockHost";
+import { MockPlayer, createMockHost, makeCover, makeVideo } from "./mockHost";
 
 const params = new URLSearchParams(location.search);
 const covers = [await makeCover(330, 260), await makeCover(20, 200)];
+let videoUrl: string | undefined;
+let reachVideo = params.get("reachvideo") === "1";
 const track = (cover: string): TrackInfo => ({
   id: "1",
   title: "Midnight Lights",
@@ -18,6 +20,7 @@ const track = (cover: string): TrackInfo => ({
   album: "Preview",
   durationMs: DEMO_DURATION_MS,
   coverUrl: cover,
+  ...(videoUrl ? { videoUrl } : {}),
   isUgc: false,
 });
 
@@ -49,6 +52,16 @@ page.open(params.get("mode") === "page" ? "page" : undefined);
 // Same font, same-origin through the dev-server proxy (see vite.preview.config.ts).
 document.querySelector<HTMLLinkElement>("#SpicyLyricsFont")?.setAttribute("href", "/spicy-font/spicy-lyrics/source.css");
 
+// Stand in for ReachVideoCover being installed: its clip becomes the background (?reachvideo=1, key v).
+async function setReachVideo(on: boolean): Promise<void> {
+  reachVideo = on;
+  if (on && !videoUrl) videoUrl = await makeVideo(200, 320);
+  player.track = { ...player.track, videoUrl: on ? videoUrl : undefined };
+  page.setTrack(player.track);
+  page.setReachVideoCover(on);
+}
+if (reachVideo) void setReachVideo(true);
+
 const backgrounds: BackgroundStyle[] = ["dynamic", "cover", "color", "none"];
 document.getElementById("open")!.addEventListener("click", () => page.toggle());
 document.addEventListener("keydown", (event) => {
@@ -66,6 +79,7 @@ document.addEventListener("keydown", (event) => {
     player.track = track(player.track.coverUrl === covers[0] ? covers[1] : covers[0]);
     page.setTrack(player.track);
   } else if (event.key === "o") page.toggle();
+  else if (event.key === "v") void setReachVideo(!reachVideo);
 });
 
 Object.assign(window, { page, player });

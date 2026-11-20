@@ -133,6 +133,22 @@
   height: 100%;
 }
 
+/* ReachVideoCover's clip: the layer clips an overscanned video so a blur never leaves bare edges. */
+#SpicyLyricsPage .spicy-dynamic-bg.VideoBackground {
+  filter: none;
+}
+
+#SpicyLyricsPage .spicy-dynamic-bg.VideoBackground video {
+  position: absolute;
+  left: calc(var(--SpicyVideoBlur, 0px) * -2);
+  top: calc(var(--SpicyVideoBlur, 0px) * -2);
+  width: calc(100% + var(--SpicyVideoBlur, 0px) * 4);
+  height: calc(100% + var(--SpicyVideoBlur, 0px) * 4);
+  object-fit: cover;
+  filter: brightness(0.6) saturate(1.35) blur(var(--SpicyVideoBlur, 0px));
+  transition: filter 0.4s ease;
+}
+
 #SpicyLyricsPage:not(.Exp_RefinedBackground) .spicy-dynamic-bg.ColorBackground {
   z-index: -1 !important;
 }

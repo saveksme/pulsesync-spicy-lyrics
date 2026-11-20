@@ -230,6 +230,72 @@ it("never starts the WebGL background when another background style is chosen", 
   expect(kawarps.created).toBe(0);
 });
 
+it("shows ReachVideoCover's clip only while the addon is present", async () => {
+  const page = newPage(fakeHost({ getSettings: () => ({ ...DEFAULT_SETTINGS, backgroundStyle: "cover" }) }));
+  page.setTrack({
+    id: "1",
+    title: "t",
+    artists: [],
+    durationMs: 1000,
+    coverUrl: "https://avatars.yandex.net/x/1000x1000",
+    videoUrl: "https://video.yandex.net/clip.mp4",
+    isUgc: false,
+  });
+  page.open();
+  const liveVideo = () => document.querySelector("#SpicyLyricsPage .VideoBackground:not(.transition_Out) video");
+  expect(liveVideo()).toBeNull();
+  page.setReachVideoCover(true);
+  expect(liveVideo()).not.toBeNull();
+  page.setReachVideoCover(false);
+  // The cover preloads before the clip fades out; let that settle.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(liveVideo()).toBeNull();
+});
+
+it("lets the settings disable the video background and set its blur", () => {
+  const track = {
+    id: "1",
+    title: "t",
+    artists: [],
+    durationMs: 1000,
+    coverUrl: "https://avatars.yandex.net/x/1000x1000",
+    videoUrl: "https://video.yandex.net/clip.mp4",
+    isUgc: false,
+  };
+  const off = newPage(fakeHost({ getSettings: () => ({ ...DEFAULT_SETTINGS, backgroundStyle: "cover", useReachVideoCover: false }) }));
+  off.setReachVideoCover(true);
+  off.setTrack(track);
+  off.open();
+  expect(document.querySelector("#SpicyLyricsPage .VideoBackground")).toBeNull();
+  off.destroy();
+
+  const blurred = newPage(fakeHost({ getSettings: () => ({ ...DEFAULT_SETTINGS, backgroundStyle: "cover", reachVideoBlur: 50 }) }));
+  blurred.setReachVideoCover(true);
+  blurred.setTrack(track);
+  blurred.open();
+  expect(document.querySelector("#SpicyLyricsPage .VideoBackground video")).not.toBeNull();
+  expect(document.getElementById("SpicyLyricsPage")!.style.getPropertyValue("--SpicyVideoBlur")).toBe("20px");
+});
+
+it("re-gates the clip when the video-background setting changes while open", async () => {
+  const page = newPage(fakeHost({ getSettings: () => ({ ...DEFAULT_SETTINGS, backgroundStyle: "cover" }) }));
+  page.setReachVideoCover(true);
+  page.setTrack({
+    id: "1",
+    title: "t",
+    artists: [],
+    durationMs: 1000,
+    coverUrl: "https://avatars.yandex.net/x/1000x1000",
+    videoUrl: "https://video.yandex.net/clip.mp4",
+    isUgc: false,
+  });
+  page.open();
+  expect(document.querySelector("#SpicyLyricsPage .VideoBackground video")).not.toBeNull();
+  page.applySettings({ ...DEFAULT_SETTINGS, backgroundStyle: "cover", useReachVideoCover: false });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(document.querySelector("#SpicyLyricsPage .VideoBackground:not(.transition_Out)")).toBeNull();
+});
+
 it("runs the cinema background under Yandex Music's title bar", () => {
   const bar = document.createElement("div");
   bar.className = "TitleBar_root__QjdOZ";
@@ -345,6 +411,27 @@ it("marks the window while the view covers it, until the view has gone", () => {
   expect(marked()).toBe(true);
   page.close();
   expect(marked()).toBe(true);
+  vi.advanceTimersByTime(300);
+  expect(marked()).toBe(false);
+});
+
+// My Wave paints its gradient on the layout root, which shows around the panel of the page view
+// (ym.css fades it while the mark is set): it goes with the first frame of the slide-out.
+it("marks the window while the page view is open, until it starts to close", () => {
+  vi.useFakeTimers();
+  const marked = () => document.documentElement.classList.contains("SpicyLyricsInContent");
+  const page = newPage();
+  page.open("page");
+  expect(marked()).toBe(true);
+  page.open("cinema");
+  expect(marked()).toBe(false);
+  page.open("page");
+  expect(marked()).toBe(true);
+  page.close();
+  expect(marked()).toBe(false);
+  page.open("page");
+  expect(marked()).toBe(true);
+  page.close();
   vi.advanceTimersByTime(300);
   expect(marked()).toBe(false);
 });

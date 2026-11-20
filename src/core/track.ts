@@ -11,6 +11,8 @@ export interface TrackInfo {
   durationMs: number;
   coverUrl?: string;
   averageColor?: string;
+  // Yandex Music's video cover (the clip ReachVideoCover shows); absent for tracks without one.
+  videoUrl?: string;
   // User uploads and non-music content (podcasts, audiobooks): no catalogue lookups.
   isUgc: boolean;
 }
@@ -26,6 +28,13 @@ export function coverUrl(coverUri: string | undefined, size = "1000x1000"): stri
   if (!coverUri) return undefined;
   const sized = coverUri.replace("%%", size);
   return /^(?:https?|blob|data):/.test(sized) ? sized : `https://${sized.replace(/^\/+/, "")}`;
+}
+
+// Yandex Music hands ReachVideoCover a ready-to-play video URL in backgroundVideoUri;
+// keep it as-is (it carries no %% size placeholder) and only scheme bare hosts.
+export function videoUrl(videoUri: string | undefined): string | undefined {
+  if (!videoUri) return undefined;
+  return /^(?:https?|blob|data):/.test(videoUri) ? videoUri : `https://${videoUri.replace(/^\/+/, "")}`;
 }
 
 function durationOf(meta: Record<string, unknown>): number {
@@ -52,6 +61,7 @@ export function toTrackInfo(meta: unknown): TrackInfo | null {
   const albumTitle = album ? (text(album.title) ?? text(album.name)) : undefined;
   const cover = coverUrl(text(meta.coverUri) ?? (album ? text(album.coverUri) : undefined));
   const averageColor = isRecord(meta.derivedColors) ? text(meta.derivedColors.average) : undefined;
+  const video = videoUrl(text(meta.backgroundVideoUri));
   return {
     id,
     ...(album && (typeof album.id === "string" || typeof album.id === "number") ? { albumId: String(album.id) } : {}),
@@ -63,6 +73,7 @@ export function toTrackInfo(meta: unknown): TrackInfo | null {
     durationMs: durationOf(meta),
     ...(cover ? { coverUrl: cover } : {}),
     ...(averageColor ? { averageColor } : {}),
+    ...(video ? { videoUrl: video } : {}),
     isUgc:
       !/^\d+(:\d+)?$/.test(id) ||
       meta.trackSource === "UGC" ||

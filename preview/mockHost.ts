@@ -116,3 +116,43 @@ export async function makeCover(hueA: number, hueB: number): Promise<string> {
   const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), "image/png"));
   return URL.createObjectURL(blob);
 }
+
+// A short animated clip recorded off a canvas, so the preview can show the ReachVideoCover
+// background without a network fetch or a bundled video file.
+export async function makeVideo(hueA: number, hueB: number): Promise<string> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 360;
+  const context = canvas.getContext("2d")!;
+  const stream = canvas.captureStream(30);
+  const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+  const recorder = new MediaRecorder(stream, { mimeType });
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (event) => {
+    if (event.data.size) chunks.push(event.data);
+  };
+  const stopped = new Promise<Blob>((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+  });
+  recorder.start();
+  const start = performance.now();
+  await new Promise<void>((resolve) => {
+    const draw = () => {
+      const t = (performance.now() - start) / 1000;
+      const gradient = context.createLinearGradient(0, 0, 640, 360);
+      gradient.addColorStop(0, `hsl(${(hueA + t * 40) % 360} 80% 50%)`);
+      gradient.addColorStop(1, `hsl(${(hueB + t * 40) % 360} 70% 35%)`);
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 640, 360);
+      context.fillStyle = "rgba(255,255,255,0.9)";
+      context.beginPath();
+      context.arc(320 + Math.sin(t * 2) * 200, 180 + Math.cos(t * 2) * 80, 50, 0, Math.PI * 2);
+      context.fill();
+      if (t < 3) requestAnimationFrame(draw);
+      else resolve();
+    };
+    draw();
+  });
+  recorder.stop();
+  return URL.createObjectURL(await stopped);
+}

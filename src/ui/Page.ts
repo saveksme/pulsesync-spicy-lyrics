@@ -32,10 +32,15 @@ const ENTRANCE_MS = 800;
 // After a view change or a resize the lyrics column's padding eases for 0.4 s (spicy-lyrics.css);
 // the active line is held in the centre until then.
 const LAYOUT_SETTLE_MS = 500;
+// The video-blur setting is a percentage; 100% maps to this blur radius.
+const VIDEO_BLUR_MAX_PX = 40;
 
 // On <html> while the view covers the window: ym.css then gives Yandex Music's transparent title
 // bar the background it has on other pages (on My Wave the wave's gradient shows through it).
 const COVERS_WINDOW_CLASS = "SpicyLyricsCoversWindow";
+// On <html> while the page view is open, until it starts to close: ym.css then fades My Wave's gradient
+// (painted on Yandex Music's layout root) to the plain background, so it does not show around the panel.
+const IN_CONTENT_CLASS = "SpicyLyricsInContent";
 
 const px = (value: number) => `${Math.round(value * 10) / 10}px`;
 
@@ -63,6 +68,8 @@ export class LyricsPage {
   private view: ViewState = { nowBarOpen: false, nowBarSide: "left" };
   private track: TrackInfo | null = null;
   private lyricsState: LyricsState = { status: "idle" };
+  // ReachVideoCover installed and enabled: its clip replaces the background where available.
+  private reachVideoCover = false;
 
   private hostEl: HTMLElement | null = null;
   private contentRect: OverlayRect | null = null;
@@ -111,6 +118,7 @@ export class LyricsPage {
       clearTimeout(this.closing);
       this.closing = null;
       this.hostEl?.classList.add("Visible");
+      this.syncWindowClasses();
     }
     if (this.hostEl) {
       if (mode !== this.mode) this.setMode(mode);
@@ -126,7 +134,7 @@ export class LyricsPage {
     // Style first: the background starts as "dynamic", and a cover set before the style
     // would spin up a WebGL context for users of the other styles.
     this.background!.setStyle(this.settings.backgroundStyle);
-    void this.background!.setCover(this.track?.coverUrl, this.track?.averageColor);
+    void this.background!.setCover(this.track?.coverUrl, this.track?.averageColor, this.backgroundVideo());
     this.renderLyrics();
     this.doc.body.appendChild(this.hostEl!);
     this.syncTitleBar();
@@ -144,6 +152,7 @@ export class LyricsPage {
     if (this.doc.fullscreenElement === this.hostEl) void this.doc.exitFullscreen().catch(() => undefined);
     this.hostEl.classList.remove("Visible");
     this.closing = setTimeout(() => this.teardown(), CLOSE_MS);
+    this.syncWindowClasses();
   }
 
   private teardown(): void {
@@ -157,8 +166,8 @@ export class LyricsPage {
     this.nowBar?.destroy();
     this.background?.destroy();
     this.hostEl.remove();
-    this.doc.documentElement.classList.remove(COVERS_WINDOW_CLASS);
     this.hostEl = this.page = this.contentBox = this.nowBarEl = this.lyricsContainer = this.lyricsContent = this.loader = this.viewControls = null;
+    this.syncWindowClasses();
     this.contentRect = null;
     this.nowBar = null;
     this.background = null;
@@ -181,8 +190,19 @@ export class LyricsPage {
     this.track = track;
     if (!this.isOpen) return;
     this.nowBar?.setTrack(track);
-    void this.background?.setCover(track?.coverUrl, track?.averageColor);
+    void this.background?.setCover(track?.coverUrl, track?.averageColor, this.backgroundVideo());
     this.syncTitleBar();
+  }
+
+  // ReachVideoCover presence gates the video background; the clip itself comes from the track.
+  setReachVideoCover(present: boolean): void {
+    if (this.reachVideoCover === present) return;
+    this.reachVideoCover = present;
+    if (this.isOpen) void this.background?.setCover(this.track?.coverUrl, this.track?.averageColor, this.backgroundVideo());
+  }
+
+  private backgroundVideo(): string | undefined {
+    return this.reachVideoCover && this.settings.useReachVideoCover ? this.track?.videoUrl : undefined;
   }
 
   setLyrics(state: LyricsState): void {
@@ -206,6 +226,8 @@ export class LyricsPage {
     this.applySettingsClasses();
     if (settings.useSpicyFont) this.loadFont();
     this.background?.setStyle(settings.backgroundStyle);
+    // The video-background toggle re-gates the clip; re-apply the source so it leaves or returns.
+    void this.background?.setCover(this.track?.coverUrl, this.track?.averageColor, this.backgroundVideo());
     if (settings.simpleLyricsMode !== previous.simpleLyricsMode) this.renderLyrics();
   }
 
@@ -306,6 +328,7 @@ export class LyricsPage {
     page.classList.toggle("NoLineHoverBackground", !this.settings.lineHoverBackground);
     page.classList.toggle("NoLineBlur", !this.settings.lineBlur);
     page.classList.toggle("NoBackground", this.settings.backgroundStyle === "none");
+    page.style.setProperty("--SpicyVideoBlur", `${(this.settings.reachVideoBlur / 100) * VIDEO_BLUR_MAX_PX}px`);
   }
 
   private applyViewClasses(): void {
@@ -355,13 +378,19 @@ export class LyricsPage {
     if (!cinema && this.doc.fullscreenElement === this.hostEl) void this.doc.exitFullscreen().catch(() => undefined);
     this.hostEl?.classList.toggle("Mode_Cinema", cinema);
     this.hostEl?.classList.toggle("Mode_Page", !cinema);
-    this.doc.documentElement.classList.toggle(COVERS_WINDOW_CLASS, cinema && this.hostEl !== null);
+    this.syncWindowClasses();
     this.page?.classList.toggle("Fullscreen", cinema);
     this.nowBar?.setControlsVisible(cinema, this.page ?? undefined);
     this.placeHost();
     this.applyViewClasses();
     this.renderViewControls();
     this.syncTitleBar();
+  }
+
+  private syncWindowClasses(): void {
+    const classes = this.doc.documentElement.classList;
+    classes.toggle(COVERS_WINDOW_CLASS, this.mode === "cinema" && this.hostEl !== null);
+    classes.toggle(IN_CONTENT_CLASS, this.mode === "page" && this.isOpen);
   }
 
   // The title bar is transparent in cinema mode, so the animated background runs

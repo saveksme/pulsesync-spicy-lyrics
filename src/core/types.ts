@@ -13,6 +13,8 @@ export interface Settings {
   lineBlur: boolean;
   lineHoverBackground: boolean;
   backgroundStyle: BackgroundStyle;
+  useReachVideoCover: boolean;
+  reachVideoBlur: number;
   useSpicyFont: boolean;
   timingOffsetMs: number;
   replaceNativeLyricsButton: boolean;

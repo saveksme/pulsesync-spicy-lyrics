@@ -7,6 +7,7 @@ import { createLyricsResolver, type LyricsResolver } from "../sources/resolve";
 import { LyricsPage, type PageMode } from "../ui/Page";
 import { installNativeLyricsHook } from "./NativeLyricsHook";
 import { openArtistPage, watchNavigation } from "./Navigation";
+import { watchReachVideoCover } from "./ReachVideoCover";
 
 const FULLSCREEN_PLAYER_CLOSE_SELECTOR = '[data-test-id="FULLSCREEN_PLAYER_CLOSE_BUTTON"]';
 
@@ -112,6 +113,12 @@ export function startApp(host: Host, deps: { doc?: Document; resolver?: LyricsRe
   // included (its link is Yandex Music's own).
   const stopNavigation = watchNavigation(doc, host, () => page.close());
 
+  // Where ReachVideoCover is enabled, its Yandex Music clip becomes the lyrics background.
+  const stopReachVideoCover = watchReachVideoCover(
+    doc,
+    guarded(host.log, "reach video cover", (present: boolean) => page.setReachVideoCover(present)),
+  );
+
   const offSettings = host.onSettings(guarded(host.log, "settings update", (next) => {
     if (disposed) return;
     const previous = settings;
@@ -145,6 +152,7 @@ export function startApp(host: Host, deps: { doc?: Document; resolver?: LyricsRe
       offSettings();
       nativeHook.dispose();
       stopNavigation();
+      stopReachVideoCover();
       page.destroy();
     },
   };

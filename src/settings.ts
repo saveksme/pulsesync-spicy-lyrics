@@ -55,6 +55,22 @@ export const SETTINGS_SCHEMA = {
       { label: "Без фона", value: "none" },
     ],
   },
+  useReachVideoCover: {
+    type: "boolean",
+    name: "Видеообложка ReachVideoCover как фон",
+    description:
+      "Когда установлен и включён ReachVideoCover, его клип Яндекс Музыки становится фоном текста на треках с видеообложкой. Выключите, чтобы всегда оставить обычный фон.",
+    default: true,
+  },
+  reachVideoBlur: {
+    type: "number",
+    name: "Размытие видеообложки, %",
+    description: "Насколько размыть клип на фоне: 0 — без размытия, 100 — сильно размытый фон.",
+    default: 0,
+    min: 0,
+    max: 100,
+    step: 5,
+  },
   useSpicyFont: { type: "boolean", name: "Шрифт Spicy Lyrics", default: true },
   timingOffsetMs: {
     type: "number",
