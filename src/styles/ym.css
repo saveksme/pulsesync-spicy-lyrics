@@ -48,6 +48,29 @@ html.SpicyLyricsCoversWindow :is([class^="TitleBar_root"], [class*=" TitleBar_ro
   background-color: var(--ym-background-color-primary-enabled-basic, #000);
 }
 
+/* My Wave paints its gradient on the layout root (its 16 colour stops, which Yandex Music eases itself),
+   so it would show around the page view: in the gaps and rounded corners of the panel and under the
+   title bar. While the view is open the stops fade to the plain background of other pages (Page.ts). */
+html.SpicyLyricsInContent [class*="DefaultLayout_rootNewVibe"] {
+  --spicy-plain: var(--ym-background-color-primary-enabled-basic, #000);
+  --vibe-gradient-stop-0: var(--spicy-plain) !important;
+  --vibe-gradient-stop-1: var(--spicy-plain) !important;
+  --vibe-gradient-stop-2: var(--spicy-plain) !important;
+  --vibe-gradient-stop-3: var(--spicy-plain) !important;
+  --vibe-gradient-stop-4: var(--spicy-plain) !important;
+  --vibe-gradient-stop-5: var(--spicy-plain) !important;
+  --vibe-gradient-stop-6: var(--spicy-plain) !important;
+  --vibe-gradient-stop-7: var(--spicy-plain) !important;
+  --vibe-gradient-stop-8: var(--spicy-plain) !important;
+  --vibe-gradient-stop-9: var(--spicy-plain) !important;
+  --vibe-gradient-stop-10: var(--spicy-plain) !important;
+  --vibe-gradient-stop-11: var(--spicy-plain) !important;
+  --vibe-gradient-stop-12: var(--spicy-plain) !important;
+  --vibe-gradient-stop-13: var(--spicy-plain) !important;
+  --vibe-gradient-stop-14: var(--spicy-plain) !important;
+  --vibe-gradient-stop-15: var(--spicy-plain) !important;
+}
+
 /* One lyrics button: while Yandex Music's own opens Spicy Lyrics (NativeLyricsHook), the
    add-on's player-bar button is not shown. */
 html.SpicyLyricsOwnsLyricsButton [data-pulsesync-addon-player-button][aria-label="SP Lyrics"] {
