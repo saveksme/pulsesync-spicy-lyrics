@@ -233,6 +233,150 @@ html.SpicyLyricsOwnsLyricsButton [data-pulsesync-addon-player-button][aria-label
   min-height: 2.3cqh;
 }
 
+/* NowBar like button: sits next to the centred metadata row so it stays visible
+   even while the cover hover controls are hidden. */
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow {
+  display: grid;
+  grid-template-columns: clamp(2.125rem, 10.5cqw, 3rem) minmax(0, 1fr) clamp(2.125rem, 10.5cqw, 3rem);
+  align-items: center;
+  column-gap: 0.5rem;
+  width: 100%;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow:has(.LikeButton[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .Metadata {
+  grid-column: 2;
+  min-width: 0;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow:has(.LikeButton[hidden]) .Metadata {
+  grid-column: 1;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header:not(:has(> .Timeline)) .MetadataRow {
+  margin: 5cqw 0 0;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header:not(:has(> .Timeline)) .Metadata {
+  margin: 0;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .Metadata .SongName,
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .Metadata .Artists {
+  max-width: 100%;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton {
+  grid-column: 3;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(1.875rem, 8.5cqw, 2.5rem);
+  height: clamp(1.875rem, 8.5cqw, 2.5rem);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ym-controls-color-secondary-default-enabled, rgba(255, 255, 255, 0.1));
+  color: var(--ym-controls-color-secondary-text-enabled_variant, rgba(255, 255, 255, 0.85));
+  -webkit-backdrop-filter: saturate(180%) blur(0.9375rem);
+  backdrop-filter: saturate(180%) blur(0.9375rem);
+  cursor: pointer;
+  transition:
+    background-color var(--ym-duration-transition, 0.2s),
+    color var(--ym-duration-transition, 0.2s),
+    transform var(--ym-duration-transition, 0.2s),
+    opacity var(--ym-duration-transition, 0.2s);
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton[hidden] {
+  display: none;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--ym-controls-color-secondary-default-hovered, rgba(255, 255, 255, 0.16));
+  color: #fff;
+  transform: scale(1.05);
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton svg {
+  width: 52%;
+  height: 52%;
+  fill: none;
+  pointer-events: none;
+  transition: fill 0.2s ease, transform 0.2s ease;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton.Liked {
+  color: #fff;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton.Liked svg {
+  fill: currentColor;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton.AnimatingLike svg {
+  animation: SpicyLikeScale 0.4s ease forwards;
+}
+
+#SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton.AnimatingUnlike svg {
+  animation: SpicyLikeUnscale 0.5s ease forwards;
+}
+
+@keyframes SpicyLikeScale {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes SpicyLikeUnscale {
+  0% {
+    transform: translateX(-0.0625rem);
+  }
+  50% {
+    transform: translateX(0.0625rem);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton,
+  #SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton svg {
+    transition: none;
+  }
+
+  #SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton:not(:disabled):is(:hover, :focus-visible),
+  #SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton:not(:disabled):active {
+    transform: none;
+  }
+
+  #SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton.AnimatingLike svg,
+  #SpicyLyricsHost #SpicyLyricsPage .ContentBox .NowBar .Header .MetadataRow .LikeButton.AnimatingUnlike svg {
+    animation: none;
+  }
+}
+
 #SpicyLyricsPage.NoBackground .ContentBox {
   background: #121212;
 }

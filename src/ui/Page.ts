@@ -67,6 +67,8 @@ export class LyricsPage {
   // Spicy Lyrics starts with the NowBar closed (uiState $isNowBarOpen = false).
   private view: ViewState = { nowBarOpen: false, nowBarSide: "left" };
   private track: TrackInfo | null = null;
+  private liked = false;
+  private canLike = true;
   private lyricsState: LyricsState = { status: "idle" };
   // ReachVideoCover installed and enabled: its clip replaces the background where available.
   private reachVideoCover = false;
@@ -92,12 +94,14 @@ export class LyricsPage {
   private cleanups: (() => void)[] = [];
   private closing: ReturnType<typeof setTimeout> | null = null;
   private readonly openArtist?: (artistId: string) => void;
+  private readonly onToggleLike?: () => void;
 
-  constructor(deps: { host: Host; clock: PlayerClock; doc?: Document; openArtist?: (artistId: string) => void }) {
+  constructor(deps: { host: Host; clock: PlayerClock; doc?: Document; openArtist?: (artistId: string) => void; onToggleLike?: () => void }) {
     this.host = deps.host;
     this.clock = deps.clock;
     this.doc = deps.doc ?? document;
     this.openArtist = deps.openArtist;
+    this.onToggleLike = deps.onToggleLike;
     this.settings = deps.host.getSettings();
     this.animator = new Animator({ simple: this.settings.simpleLyricsMode });
     void this.host.storage
@@ -131,6 +135,7 @@ export class LyricsPage {
     this.applyViewClasses();
     this.setMode(mode);
     this.nowBar!.setTrack(this.track);
+    this.nowBar!.setLikeState({ liked: this.liked, canLike: this.canLike });
     // Style first: the background starts as "dynamic", and a cover set before the style
     // would spin up a WebGL context for users of the other styles.
     this.background!.setStyle(this.settings.backgroundStyle);
@@ -188,10 +193,20 @@ export class LyricsPage {
 
   setTrack(track: TrackInfo | null): void {
     this.track = track;
+    if (!track) {
+      this.liked = false;
+      this.canLike = false;
+    }
     if (!this.isOpen) return;
     this.nowBar?.setTrack(track);
     void this.background?.setCover(track?.coverUrl, track?.averageColor, this.backgroundVideo());
     this.syncTitleBar();
+  }
+
+  setLikeState(state: { liked: boolean; canLike?: boolean }): void {
+    this.liked = state.liked;
+    this.canLike = state.canLike ?? true;
+    if (this.isOpen) this.nowBar?.setLikeState({ liked: this.liked, canLike: this.canLike });
   }
 
   // ReachVideoCover presence gates the video background; the clip itself comes from the track.
@@ -256,7 +271,7 @@ export class LyricsPage {
     this.lyricsContent = page.querySelector<HTMLElement>(".LyricsContent");
     this.loader = page.querySelector<HTMLElement>(".loaderContainer");
     this.viewControls = page.querySelector<HTMLElement>(".ViewControls");
-    this.nowBar = new NowBar(this.nowBarEl!, { host: this.host, clock: this.clock, openArtist: this.openArtist });
+    this.nowBar = new NowBar(this.nowBarEl!, { host: this.host, clock: this.clock, openArtist: this.openArtist, onToggleLike: this.onToggleLike });
     this.background = new Background(this.contentBox!);
     this.scroller = new Scroller(this.lyricsContent!, this.lyricsContent!);
 

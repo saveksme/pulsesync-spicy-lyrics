@@ -34,6 +34,8 @@ export interface Host {
   next(): void;
   previous(): void;
   setVolume(volume: number): void;
+  isTrackLiked?(trackId: string): Promise<boolean | null>;
+  setTrackLiked?(liked: boolean): Promise<boolean | null>;
   getSettings(): Settings;
   onSettings(listener: (settings: Settings) => void): () => void;
   notify(message: string): void;

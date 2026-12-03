@@ -10,6 +10,7 @@ export class MockPlayer {
   private base = 0;
   private baseAt = performance.now();
   volume = 0.7;
+  liked = false;
   listeners = new Set<(state: PlayerState) => void>();
   settingsListeners = new Set<(settings: Settings) => void>();
   settings: Settings = { ...DEFAULT_SETTINGS };
@@ -83,6 +84,11 @@ export function createMockHost(player: MockPlayer): Host {
     previous: () => player.seek(0),
     setVolume: (volume) => {
       player.volume = volume;
+    },
+    isTrackLiked: async () => player.liked,
+    setTrackLiked: async (liked) => {
+      player.liked = liked;
+      return liked;
     },
     getSettings: () => player.settings,
     onSettings(listener) {

@@ -5,6 +5,7 @@ import type { TrackInfo } from "../core/track";
 import type { Settings } from "../core/types";
 import { createLyricsResolver, type LyricsResolver } from "../sources/resolve";
 import { LyricsPage, type PageMode } from "../ui/Page";
+import { findNativeLikeButton, installNativeLikeHook } from "./NativeLikeHook";
 import { installNativeLyricsHook } from "./NativeLyricsHook";
 import { openArtistPage, watchNavigation } from "./Navigation";
 import { watchReachVideoCover } from "./ReachVideoCover";
@@ -41,13 +42,83 @@ export function startApp(host: Host, deps: { doc?: Document; resolver?: LyricsRe
     openArtist: guarded(host.log, "artist link", (artistId: string) => {
       if (!openArtistPage(doc, artistId)) host.log.warn("[spicy-lyrics] no Yandex Music link to artist", artistId);
     }),
+    onToggleLike: () => toggleLike(),
   });
   const resolver = deps.resolver ?? createLyricsResolver(host);
   let settings = host.getSettings();
   let track: TrackInfo | null = null;
+  let liked = false;
+  let canLike = true;
+  let likeToken = 0;
   let loading: AbortController | null = null;
   let disposed = false;
   clock.offsetMs = settings.timingOffsetMs;
+
+  const nativeLike = installNativeLikeHook(
+    doc,
+    guarded(host.log, "native like state", (state) => {
+      if (disposed || !track) return;
+      if (state.hasNativeButton) {
+        likeToken++;
+        liked = state.liked;
+        canLike = state.canLike;
+      } else {
+        canLike = true;
+      }
+      page.setLikeState({ liked, canLike });
+    }),
+  );
+
+  function syncLikeForTrack(next: TrackInfo | null): void {
+    const token = ++likeToken;
+    if (!next) {
+      liked = false;
+      canLike = false;
+      page.setLikeState({ liked, canLike });
+      return;
+    }
+    const native = nativeLike.read();
+    canLike = native.canLike;
+    if (!host.isTrackLiked) {
+      liked = native.hasNativeButton ? native.liked : false;
+      page.setLikeState({ liked, canLike });
+      return;
+    }
+    void host.isTrackLiked(next.id).then(
+      (result) => {
+        if (disposed || token !== likeToken || track?.id !== next.id) return;
+        const latestNative = nativeLike.read();
+        canLike = latestNative.canLike;
+        liked = result !== null ? result : latestNative.hasNativeButton ? latestNative.liked : false;
+        page.setLikeState({ liked, canLike });
+      },
+      (error) => host.log.warn("[spicy-lyrics] track like check failed", error),
+    );
+  }
+
+  const toggleLike = guarded(host.log, "like toggle", () => {
+    if (disposed || !track) return;
+    const targetId = track.id;
+    const nativeButton = findNativeLikeButton(doc);
+    if (nativeButton) {
+      if (nativeButton.disabled || nativeButton.getAttribute("aria-disabled") === "true" || nativeButton.hasAttribute("data-disabled")) return;
+      nativeButton.click();
+      return;
+    }
+    if (!host.setTrackLiked) return;
+    const nextLiked = !liked;
+    const token = ++likeToken;
+    void host.setTrackLiked(nextLiked).then(
+      (confirmed) => {
+        if (disposed || token !== likeToken || track?.id !== targetId) return;
+        if (typeof confirmed === "boolean") {
+          liked = confirmed;
+          page.setLikeState({ liked: confirmed, canLike: true });
+        }
+      },
+      (error) => host.log.warn("[spicy-lyrics] like toggle failed", error),
+    );
+  });
 
   function load(next: TrackInfo | null): void {
     loading?.abort();
@@ -87,6 +158,7 @@ export function startApp(host: Host, deps: { doc?: Document; resolver?: LyricsRe
     if ((next?.id ?? null) !== (track?.id ?? null)) {
       track = next;
       page.setTrack(next);
+      syncLikeForTrack(next);
       load(next);
     } else if (next && track && (next.coverUrl !== track.coverUrl || next.title !== track.title)) {
       track = next;
@@ -151,6 +223,7 @@ export function startApp(host: Host, deps: { doc?: Document; resolver?: LyricsRe
       offPlayer();
       offSettings();
       nativeHook.dispose();
+      nativeLike.dispose();
       stopNavigation();
       stopReachVideoCover();
       page.destroy();
