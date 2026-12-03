@@ -68,3 +68,52 @@ it("shows the artists as plain text when nothing opens them", () => {
   expect(artists.querySelector(".Clickable")).toBeNull();
   nowBar.destroy();
 });
+
+it("shows the like button only for a track, toggles it, and animates only same-track changes", () => {
+  const onToggleLike = vi.fn();
+  const root = document.createElement("div");
+  document.body.appendChild(root);
+  const nowBar = new NowBar(root, { host: fakeHost(), clock: new PlayerClock(), onToggleLike });
+  const button = root.querySelector<HTMLButtonElement>(".LikeButton")!;
+
+  expect(button.hidden).toBe(true);
+  button.click();
+  expect(onToggleLike).not.toHaveBeenCalled();
+
+  nowBar.setTrack(song);
+  nowBar.setLikeState({ liked: false, canLike: true });
+  expect(button.hidden).toBe(false);
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(button.classList.contains("Liked")).toBe(false);
+  expect(button.classList.contains("AnimatingLike")).toBe(false);
+
+  button.click();
+  expect(onToggleLike).toHaveBeenCalledTimes(1);
+
+  // Same track toggled to liked: animates.
+  nowBar.setLikeState({ liked: true, canLike: true });
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(button.classList.contains("Liked")).toBe(true);
+  expect(button.classList.contains("AnimatingLike")).toBe(true);
+
+  // Same track toggled to unliked: animates unlike.
+  nowBar.setLikeState({ liked: false, canLike: true });
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(button.classList.contains("AnimatingUnlike")).toBe(true);
+
+  // Switching to a liked track does not trigger the toggle pop animation.
+  nowBar.setTrack({ ...song, id: "2" });
+  nowBar.setLikeState({ liked: true, canLike: true });
+  expect(button.classList.contains("Liked")).toBe(true);
+  expect(button.classList.contains("AnimatingLike")).toBe(false);
+
+  // Disabled button ignores clicks.
+  nowBar.setLikeState({ liked: true, canLike: false });
+  expect(button.disabled).toBe(true);
+  button.click();
+  expect(onToggleLike).toHaveBeenCalledTimes(1);
+
+  nowBar.setTrack(null);
+  expect(button.hidden).toBe(true);
+  nowBar.destroy();
+});

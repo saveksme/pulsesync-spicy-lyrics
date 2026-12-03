@@ -38,10 +38,19 @@ host.onSettings((settings) => {
 });
 
 // The add-on opens the artist's page in Yandex Music; the preview only logs it.
-const page = new LyricsPage({ host, clock, openArtist: (artistId) => console.info("[open artist]", artistId) });
+const page = new LyricsPage({
+  host,
+  clock,
+  openArtist: (artistId) => console.info("[open artist]", artistId),
+  onToggleLike: () => {
+    player.liked = !player.liked;
+    page.setLikeState({ liked: player.liked, canLike: true });
+  },
+});
 const fixtures: Record<string, Lyrics> = { syllable: syllableDemo, line: lineDemo, static: staticDemo };
 let current = params.get("lyrics") ?? "syllable";
 page.setTrack(player.track);
+page.setLikeState({ liked: player.liked, canLike: true });
 page.setLyrics({ status: "ready", lyrics: fixtures[current] ?? syllableDemo });
 if (params.get("simple") === "1") player.setSettings({ simpleLyricsMode: true });
 if (params.get("bg")) player.setSettings({ backgroundStyle: params.get("bg") as BackgroundStyle });
@@ -79,7 +88,10 @@ document.addEventListener("keydown", (event) => {
     player.track = track(player.track.coverUrl === covers[0] ? covers[1] : covers[0]);
     page.setTrack(player.track);
   } else if (event.key === "o") page.toggle();
-  else if (event.key === "v") void setReachVideo(!reachVideo);
+  else if (event.key === "l") {
+    player.liked = !player.liked;
+    page.setLikeState({ liked: player.liked, canLike: true });
+  } else if (event.key === "v") void setReachVideo(!reachVideo);
 });
 
 Object.assign(window, { page, player });

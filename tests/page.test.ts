@@ -435,3 +435,24 @@ it("marks the window while the page view is open, until it starts to close", () 
   vi.advanceTimersByTime(300);
   expect(marked()).toBe(false);
 });
+
+it("keeps track like state across open and close and wires clicks to onToggleLike", () => {
+  vi.useFakeTimers();
+  const onToggleLike = vi.fn();
+  const page = new LyricsPage({ host: fakeHost(), clock: new PlayerClock(), onToggleLike });
+  pages.push(page);
+  page.setTrack({ id: "1", title: "Song", artists: ["A"], durationMs: 1000, isUgc: false });
+  page.setLikeState({ liked: true, canLike: true });
+  page.open();
+  const button = document.querySelector<HTMLButtonElement>("#SpicyLyricsPage .LikeButton")!;
+  expect(button.hidden).toBe(false);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(button.classList.contains("Liked")).toBe(true);
+  button.click();
+  expect(onToggleLike).toHaveBeenCalledTimes(1);
+  page.close();
+  vi.advanceTimersByTime(300);
+  page.setLikeState({ liked: false, canLike: true });
+  page.open();
+  expect(document.querySelector<HTMLButtonElement>("#SpicyLyricsPage .LikeButton")!.getAttribute("aria-pressed")).toBe("false");
+});

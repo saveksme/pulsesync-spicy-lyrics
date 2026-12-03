@@ -28,6 +28,7 @@ export class NowBar {
   private readonly mediaContent: HTMLElement;
   private readonly imageContainer: HTMLElement;
   private readonly metadata: HTMLElement;
+  private readonly likeButton: HTMLButtonElement;
   private readonly timeline: HTMLElement;
   private readonly slider: HTMLElement;
   private readonly positionText: HTMLElement;
@@ -35,6 +36,10 @@ export class NowBar {
   private controls: HTMLElement | null = null;
   private volume: HTMLElement | null = null;
   private track: TrackInfo | null = null;
+  private liked = false;
+  private canLike = true;
+  private likedTrackId: string | null = null;
+  private likeAnimationTimer: ReturnType<typeof setTimeout> | null = null;
   private coverToken = 0;
   private metadataToken = 0;
   private dragging = false;
@@ -58,7 +63,7 @@ export class NowBar {
   constructor(
     private readonly root: HTMLElement,
     // openArtist: opens an artist's page (by Yandex Music id); without it the artists are text.
-    private readonly deps: { host: Host; clock: PlayerClock; openArtist?: (artistId: string) => void },
+    private readonly deps: { host: Host; clock: PlayerClock; openArtist?: (artistId: string) => void; onToggleLike?: () => void },
   ) {
     root.replaceChildren(
       markup(`
@@ -76,9 +81,12 @@ export class NowBar {
               <div class="SliderBar" style="--SliderProgress: 0"><div class="Handle"></div></div>
               <span class="Time Duration">0:00</span>
             </div>
-            <div class="Metadata">
-              <div class="SongName"><span></span></div>
-              <div class="Artists"><span></span></div>
+            <div class="MetadataRow">
+              <div class="Metadata">
+                <div class="SongName"><span></span></div>
+                <div class="Artists"><span></span></div>
+              </div>
+              <button class="LikeButton" type="button" aria-label="Нравится" aria-pressed="false" hidden>${Icons.Like}</button>
             </div>
           </div>
         </div>`),
@@ -87,12 +95,14 @@ export class NowBar {
     this.mediaContent = root.querySelector<HTMLElement>(".MediaContent")!;
     this.imageContainer = root.querySelector<HTMLElement>(".MediaImageContainer")!;
     this.metadata = root.querySelector<HTMLElement>(".Metadata")!;
+    this.likeButton = root.querySelector<HTMLButtonElement>(".LikeButton")!;
     this.timeline = root.querySelector<HTMLElement>(".Timeline")!;
     this.slider = root.querySelector<HTMLElement>(".SliderBar")!;
     this.positionText = root.querySelector<HTMLElement>(".Time.Position")!;
     this.durationText = root.querySelector<HTMLElement>(".Time.Duration")!;
     this.setupTimeline();
     this.setupArtistLinks();
+    this.setupLikeButton();
   }
 
   private later(fn: () => void, ms: number) {
@@ -121,7 +131,55 @@ export class NowBar {
     if (track?.title !== previous?.title || track?.artists.join() !== previous?.artists.join() || track?.artistIds?.join() !== previous?.artistIds?.join()) {
       this.swapMetadata(track);
     }
+    if (!track) {
+      this.likedTrackId = null;
+      this.applyLikeVisual(false, false, false);
+    } else if (track.id !== previous?.id) {
+      this.likeButton.hidden = false;
+      this.likeButton.disabled = !this.canLike;
+    }
     setText(this.durationText, formatTime(track?.durationMs ?? 0));
+  }
+
+  setLikeState(state: { liked: boolean; canLike?: boolean }): void {
+    const trackId = this.track?.id ?? null;
+    const sameTrack = trackId !== null && this.likedTrackId === trackId;
+    const changed = state.liked !== this.liked;
+    this.canLike = state.canLike ?? true;
+    this.likedTrackId = trackId;
+    this.applyLikeVisual(state.liked, this.canLike, sameTrack && changed);
+  }
+
+  private applyLikeVisual(liked: boolean, canLike: boolean, animate: boolean): void {
+    this.liked = liked;
+    const visible = this.track !== null;
+    this.likeButton.hidden = !visible;
+    this.likeButton.disabled = !visible || !canLike;
+    const label = liked ? "Убрать лайк" : "Нравится";
+    this.likeButton.setAttribute("aria-pressed", String(liked));
+    this.likeButton.setAttribute("aria-label", label);
+    this.likeButton.title = label;
+    this.likeButton.classList.toggle("Liked", liked);
+    if (animate) {
+      this.playLikeAnimation(liked);
+    } else {
+      if (this.likeAnimationTimer !== null) {
+        clearTimeout(this.likeAnimationTimer);
+        this.likeAnimationTimer = null;
+      }
+      this.likeButton.classList.remove("AnimatingLike", "AnimatingUnlike");
+    }
+  }
+
+  private playLikeAnimation(liked: boolean): void {
+    this.likeButton.classList.remove("AnimatingLike", "AnimatingUnlike");
+    void this.likeButton.offsetWidth;
+    this.likeButton.classList.add(liked ? "AnimatingLike" : "AnimatingUnlike");
+    if (this.likeAnimationTimer !== null) clearTimeout(this.likeAnimationTimer);
+    this.likeAnimationTimer = setTimeout(() => {
+      this.likeAnimationTimer = null;
+      this.likeButton.classList.remove("AnimatingLike", "AnimatingUnlike");
+    }, 500);
   }
 
   private swapCover(url: string | undefined): void {
@@ -198,6 +256,14 @@ export class NowBar {
     this.listen(this.metadata, "click", open);
     this.listen(this.metadata, "keydown", (event) => {
       if ((event as KeyboardEvent).key === "Enter") open(event);
+    });
+  }
+
+  private setupLikeButton(): void {
+    this.listen(this.likeButton, "click", (event) => {
+      event.stopPropagation();
+      if (!this.track || this.likeButton.disabled) return;
+      this.deps.onToggleLike?.();
     });
   }
 
@@ -407,6 +473,10 @@ export class NowBar {
 
   destroy(): void {
     this.setControlsVisible(false);
+    if (this.likeAnimationTimer !== null) {
+      clearTimeout(this.likeAnimationTimer);
+      this.likeAnimationTimer = null;
+    }
     for (const cleanup of this.cleanups.splice(0)) cleanup();
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();

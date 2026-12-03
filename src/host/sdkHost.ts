@@ -134,6 +134,30 @@ export function createSdkHost(api: AddonApi): Host {
       if (volumeTimer !== null) return;
       volumeTimer = setTimeout(flushVolume, Math.max(0, lastVolumeAt + VOLUME_INTERVAL_MS - Date.now()));
     },
+    async isTrackLiked(trackId) {
+      if (typeof api.client.isTrackLiked !== "function") return null;
+      try {
+        // Yandex Music's likeStore keys tracks by trackId without albumId.
+        const liked = await api.client.isTrackLiked(trackId);
+        return typeof liked === "boolean" ? liked : null;
+      } catch (error) {
+        log.warn("[spicy-lyrics] isTrackLiked failed", error);
+        return null;
+      }
+    },
+    async setTrackLiked(liked) {
+      const hasAction = typeof (liked ? api.client.likeTrack : api.client.unlikeTrack) === "function";
+      if (!hasAction) return null;
+      try {
+        await (liked ? api.client.likeTrack() : api.client.unlikeTrack());
+        if (typeof api.client.isTrackLiked !== "function") return liked;
+        const actual = await api.client.isTrackLiked();
+        return typeof actual === "boolean" ? actual : liked;
+      } catch (error) {
+        log.warn(`[spicy-lyrics] ${liked ? "likeTrack" : "unlikeTrack"} failed`, error);
+        return null;
+      }
+    },
     getSettings: () => normalizeSettings(api.settings.getCurrent()),
     onSettings: (listener) => api.settings.onChange((raw) => listener(normalizeSettings(raw))),
     notify: (message) => call("notify", () => api.notifications.info(message)),

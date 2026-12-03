@@ -198,4 +198,42 @@ describe("createSdkHost", () => {
     report(null);
     expect(routes).toEqual(["/artist?artistId=7", "/collection"]);
   });
+
+  it("queries and toggles track likes safely through PulseSync client API", async () => {
+    const isTrackLiked = vi.fn(async () => true);
+    const likeTrack = vi.fn(async () => true);
+    const unlikeTrack = vi.fn(async () => true);
+    const { api } = fakeApi();
+    Object.assign(api.client, { isTrackLiked, likeTrack, unlikeTrack });
+    const host = createSdkHost(api);
+
+    await expect(host.isTrackLiked!("123")).resolves.toBe(true);
+    expect(isTrackLiked).toHaveBeenCalledWith("123");
+
+    await expect(host.setTrackLiked!(true)).resolves.toBe(true);
+    expect(likeTrack).toHaveBeenCalledTimes(1);
+
+    isTrackLiked.mockResolvedValueOnce(false);
+    await expect(host.setTrackLiked!(false)).resolves.toBe(false);
+    expect(unlikeTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns null instead of throwing when track like API is missing or fails", async () => {
+    const { api, calls } = fakeApi();
+    const host = createSdkHost(api);
+    await expect(host.isTrackLiked!("1")).resolves.toBeNull();
+    await expect(host.setTrackLiked!(true)).resolves.toBeNull();
+
+    Object.assign(api.client, {
+      isTrackLiked: async () => {
+        throw new Error("rpc");
+      },
+      likeTrack: async () => {
+        throw new Error("rpc");
+      },
+    });
+    await expect(host.isTrackLiked!("1")).resolves.toBeNull();
+    await expect(host.setTrackLiked!(true)).resolves.toBeNull();
+    expect(calls.warn).toHaveBeenCalledTimes(2);
+  });
 });
