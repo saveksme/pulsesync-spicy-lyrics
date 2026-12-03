@@ -101,19 +101,17 @@ export function startApp(host: Host, deps: { doc?: Document; resolver?: LyricsRe
     const targetId = track.id;
     const nativeButton = findNativeLikeButton(doc);
     if (nativeButton) {
-      if (nativeButton.disabled || nativeButton.getAttribute("aria-disabled") === "true") return;
+      if (nativeButton.disabled || nativeButton.getAttribute("aria-disabled") === "true" || nativeButton.hasAttribute("data-disabled")) return;
       nativeButton.click();
       return;
     }
     if (!host.setTrackLiked) return;
     const nextLiked = !liked;
     const token = ++likeToken;
-    liked = nextLiked;
-    page.setLikeState({ liked: nextLiked, canLike: true });
     void host.setTrackLiked(nextLiked).then(
       (confirmed) => {
         if (disposed || token !== likeToken || track?.id !== targetId) return;
-        if (typeof confirmed === "boolean" && confirmed !== liked) {
+        if (typeof confirmed === "boolean") {
           liked = confirmed;
           page.setLikeState({ liked: confirmed, canLike: true });
         }

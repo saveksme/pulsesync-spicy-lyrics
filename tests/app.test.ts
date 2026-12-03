@@ -324,6 +324,39 @@ it("clicks Yandex Music's player-bar like button and follows its aria-pressed st
   app.dispose();
 });
 
+it("works in production My Wave player bar where data-test-id=LIKE_BUTTON is stripped", async () => {
+  let emit!: (s: PlayerState) => void;
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<section data-test-id="VIBE_PLAYERBAR">
+      <button id="ym-dislike" aria-pressed="false"><svg><use xlink:href="/icons/sprite.svg#dislike_xs"></use></svg></button>
+      <button id="ym-like" aria-pressed="false"><svg><use xlink:href="/icons/sprite.svg#like_xs"></use></svg></button>
+    </section>`,
+  );
+  const ymLike = document.getElementById("ym-like") as HTMLButtonElement;
+  ymLike.addEventListener("click", () => {
+    const next = ymLike.getAttribute("aria-pressed") !== "true";
+    ymLike.setAttribute("aria-pressed", String(next));
+  });
+  const app = startApp(
+    fakeHost({
+      onPlayer: (l) => {
+        emit = l;
+        return () => {};
+      },
+      isTrackLiked: async () => false,
+    }),
+  );
+  app.open();
+  emit({ status: "playing", progressSec: 0, track: tr("42"), volume: 1 });
+  await settle();
+  const ourLike = document.querySelector<HTMLButtonElement>("#SpicyLyricsPage .LikeButton")!;
+  ourLike.click();
+  await vi.waitFor(() => expect(ourLike.getAttribute("aria-pressed")).toBe("true"));
+  expect(ymLike.getAttribute("aria-pressed")).toBe("true");
+  app.dispose();
+});
+
 it("falls back to host.setTrackLiked when no native player-bar like button exists", async () => {
   let emit!: (s: PlayerState) => void;
   const setTrackLiked = vi.fn(async (liked: boolean) => liked);

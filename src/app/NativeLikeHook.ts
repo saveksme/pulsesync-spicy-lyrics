@@ -1,12 +1,17 @@
 import { PLAYER_BAR_SELECTORS } from "../ui/overlayRect";
 
-// Yandex Music's persistent player-bar like button (desktop or mobile layout).
-// Scoped to the player bar so track/album card like buttons on the background page are ignored.
-const PLAYER_BAR_LIKE_SELECTORS = [
-  '[data-test-id="PLAYERBAR_DESKTOP"] [data-test-id="LIKE_BUTTON"]',
-  '[data-test-id="MOBILE_PLAYERBAR"] [data-test-id="LIKE_BUTTON"]',
-  ...PLAYER_BAR_SELECTORS.map((bar) => `${bar} [data-test-id="LIKE_BUTTON"]`),
+// Yandex Music's persistent player bars (desktop bar on inner pages, mobile bar on narrow
+// windows, and the My Wave player bar on `/`).
+const PLAYER_BAR_CONTAINER_SELECTORS = [
+  '[data-test-id="PLAYERBAR_DESKTOP"]',
+  '[data-test-id="MOBILE_PLAYERBAR"]',
+  '[data-test-id="VIBE_PLAYERBAR"]',
+  ...PLAYER_BAR_SELECTORS,
 ];
+
+// Yandex Music strips `S7.LIKE_BUTTON`'s `data-test-id` in production builds (`window.__CONFIG_ENV__ === "production"`),
+// so we also match the button by `aria-pressed` + its sprite `<use>` (`#like_*` / `#liked_*`, excluding `#dislike_*`).
+const LIKE_ICON_RE = /#liked?(?:Variant)?(?:_|$)/;
 
 export interface NativeLikeState {
   hasNativeButton: boolean;
@@ -19,12 +24,39 @@ export interface NativeLikeHook {
   dispose(): void;
 }
 
-export function findNativeLikeButton(doc: Document): HTMLButtonElement | null {
-  for (const selector of PLAYER_BAR_LIKE_SELECTORS) {
-    const button = doc.querySelector<HTMLButtonElement>(selector);
-    if (button) return button;
+function useIconHref(use: Element): string {
+  return (
+    use.getAttribute("href") ||
+    use.getAttribute("xlink:href") ||
+    use.getAttributeNS("http://www.w3.org/1999/xlink", "href") ||
+    (use as SVGUseElement).href?.baseVal ||
+    ""
+  );
+}
+
+function findLikeButtonIn(container: Element): HTMLButtonElement | null {
+  const byTestId = container.querySelector<HTMLButtonElement>('[data-test-id="LIKE_BUTTON"]');
+  if (byTestId) return byTestId;
+  for (const button of container.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")) {
+    for (const use of button.querySelectorAll("use")) {
+      if (LIKE_ICON_RE.test(useIconHref(use))) return button;
+    }
   }
   return null;
+}
+
+export function findNativeLikeButton(doc: Document): HTMLButtonElement | null {
+  for (const selector of PLAYER_BAR_CONTAINER_SELECTORS) {
+    for (const container of doc.querySelectorAll(selector)) {
+      const button = findLikeButtonIn(container);
+      if (button) return button;
+    }
+  }
+  return null;
+}
+
+function isNativeDisabled(button: HTMLButtonElement): boolean {
+  return button.disabled || button.getAttribute("aria-disabled") === "true" || button.hasAttribute("data-disabled");
 }
 
 export function readNativeLikeState(doc: Document): NativeLikeState {
@@ -33,7 +65,7 @@ export function readNativeLikeState(doc: Document): NativeLikeState {
   return {
     hasNativeButton: true,
     liked: button.getAttribute("aria-pressed") === "true",
-    canLike: !button.disabled && button.getAttribute("aria-disabled") !== "true",
+    canLike: !isNativeDisabled(button),
   };
 }
 
@@ -71,7 +103,7 @@ export function installNativeLikeHook(doc: Document, onChange: (state: NativeLik
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["aria-pressed", "disabled", "aria-disabled"],
+    attributeFilter: ["aria-pressed", "disabled", "aria-disabled", "data-disabled"],
   });
 
   return {
